@@ -8,6 +8,7 @@ from notificacoes.adaptadores.clientes.perfis import ClientePerfisHttp
 from notificacoes.aplicacao.portas import Perfil, PerfilInvalido, PerfilNaoEncontrado
 from plataforma.cliente_http import ClienteHttp
 from plataforma.erros import ErroDependenciaIndisponivel
+from plataforma.oauth import CredencialFixa, ProvedorDeCredencial
 
 BASE = "http://identidade.teste"
 PERFIL_JSON = {"id": "cliente-1", "nome": "Ana", "email": "cliente-1@exemplo.com", "papel": None}
@@ -21,7 +22,26 @@ class Relogio:
         return self.agora
 
 
-def _perfis(*, relogio: Relogio | None = None, credencial: str | None = None) -> ClientePerfisHttp:
+class CredencialRenovavel:
+    """Um token diferente a cada invalidação, como o Client Credentials."""
+
+    def __init__(self) -> None:
+        self.emitidos = 0
+        self._atual: str | None = None
+
+    async def obter(self) -> str:
+        if self._atual is None:
+            self.emitidos += 1
+            self._atual = f"tok-{self.emitidos}"
+        return self._atual
+
+    def invalidar(self) -> None:
+        self._atual = None
+
+
+def _perfis(
+    *, relogio: Relogio | None = None, credencial: ProvedorDeCredencial | None = None
+) -> ClientePerfisHttp:
     return ClientePerfisHttp(
         ClienteHttp("identidade", BASE, espera_base=0, espera_maxima=0),
         credencial=credencial,
@@ -52,7 +72,7 @@ async def test_envia_credencial_de_servico_so_quando_configurada() -> None:
     rota = respx.get(f"{BASE}/perfis/cliente-1").mock(
         return_value=httpx.Response(200, json=PERFIL_JSON)
     )
-    await _perfis(credencial="credencial-eq1").obter("cliente-1")
+    await _perfis(credencial=CredencialFixa("credencial-eq1")).obter("cliente-1")
     assert rota.calls.last.request.headers["Authorization"] == "Bearer credencial-eq1"
     await _perfis().obter("cliente-1")
     assert "Authorization" not in rota.calls.last.request.headers
@@ -95,3 +115,28 @@ async def test_identidade_fora_ou_recusando_e_erro_transitorio(status: int) -> N
     respx.get(f"{BASE}/perfis/c1").mock(return_value=httpx.Response(status))
     with pytest.raises(ErroDependenciaIndisponivel):
         await _perfis().obter("c1")
+
+
+@respx.mock
+async def test_401_invalida_o_token_e_a_retentativa_usa_outro() -> None:
+    rota = respx.get(f"{BASE}/perfis/c1").mock(
+        side_effect=[httpx.Response(401), httpx.Response(200, json=PERFIL_JSON)]
+    )
+    credencial = CredencialRenovavel()
+    perfis = _perfis(credencial=credencial)
+    with pytest.raises(ErroDependenciaIndisponivel):
+        await perfis.obter("c1")
+    await perfis.obter("c1")
+    assert [chamada.request.headers["Authorization"] for chamada in rota.calls] == [
+        "Bearer tok-1",
+        "Bearer tok-2",
+    ]
+
+
+@respx.mock
+async def test_outros_erros_nao_invalidam_o_token() -> None:
+    respx.get(f"{BASE}/perfis/c1").mock(return_value=httpx.Response(503))
+    credencial = CredencialRenovavel()
+    with pytest.raises(ErroDependenciaIndisponivel):
+        await _perfis(credencial=credencial).obter("c1")
+    assert await credencial.obter() == "tok-1"
