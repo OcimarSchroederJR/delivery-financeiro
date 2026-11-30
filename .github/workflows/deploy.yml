@@ -120,6 +120,11 @@ jobs:
           LOG_NIVEL: ${{ secrets.LOG_NIVEL }}
           OTEL_HABILITADO: ${{ secrets.OTEL_HABILITADO }}
           IDENTIDADE_CREDENCIAL: ${{ secrets.IDENTIDADE_CREDENCIAL }}
+          IDENTIDADE_AUTH_URL: ${{ secrets.IDENTIDADE_AUTH_URL }}
+          IDENTIDADE_CLIENT_ID: ${{ secrets.IDENTIDADE_CLIENT_ID }}
+          IDENTIDADE_CLIENT_SECRET: ${{ secrets.IDENTIDADE_CLIENT_SECRET }}
+          IDENTIDADE_RESOURCE: ${{ secrets.IDENTIDADE_RESOURCE }}
+          IDENTIDADE_SCOPE: ${{ secrets.IDENTIDADE_SCOPE }}
         run: |
           mkdir -p "$RUNNER_TEMP/vm"
           umask 077
