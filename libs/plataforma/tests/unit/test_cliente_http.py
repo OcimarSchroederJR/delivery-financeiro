@@ -79,6 +79,21 @@ async def test_post_com_idempotency_key_repete_e_envia_header(cliente: ClienteHt
 
 
 @respx.mock
+async def test_post_seguro_para_repetir_repete_e_envia_formulario(cliente: ClienteHttp) -> None:
+    rota = respx.post(f"{BASE}/tokens").mock(
+        side_effect=[httpx.ReadTimeout("lento"), httpx.Response(200, json={})]
+    )
+    resposta = await cliente.requisitar(
+        "POST", "/tokens", data={"grant_type": "client_credentials"}, seguro_para_repetir=True
+    )
+    assert resposta.status_code == 200
+    assert rota.call_count == 2
+    enviada = rota.calls.last.request
+    assert enviada.headers["Content-Type"] == "application/x-www-form-urlencoded"
+    assert enviada.content == b"grant_type=client_credentials"
+
+
+@respx.mock
 async def test_circuito_abre_e_bloqueia_sem_chamar_a_rede() -> None:
     breaker = CircuitBreaker("pedidos", limite_falhas=2)
     rota = respx.get(f"{BASE}/pedidos/1").mock(side_effect=httpx.ConnectError("recusado"))
