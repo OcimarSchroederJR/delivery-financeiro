@@ -69,16 +69,20 @@ São as convenções que propomos para a turma toda (spec §3.4).
 | **JWKS** em `/.well-known/jwks.json` (ou um endpoint de validação) | Validar o JWT de todas as requisições, com a chave em cache | `JWKS_URL` |
 | **Claim de papel** no JWT, com os valores `cliente`, `loja`, `entregador` e `admin` | Autorização por rota | `JWT_CLAIM_PAPEL` (hoje `papel`) |
 | **`sub`** no JWT | Identificar o usuário (dono do pedido, da disputa etc.) | — |
-| **`GET /perfis/{id}`** com o campo `email` | Saber para quem mandar o e-mail de cada evento | `IDENTIDADE_URL` |
+| **`GET /v1/perfis/{id}`** com o campo `email` | Saber para quem mandar o e-mail de cada evento | `IDENTIDADE_URL` (base com o `/v1`) |
+| **Token M2M** em `POST /v1/oauth/tokens` (Client Credentials, escopo `perfis:ler`) | Autenticar o worker de Notificações no Perfis | `IDENTIDADE_AUTH_URL`, `IDENTIDADE_CLIENT_ID`, `IDENTIDADE_CLIENT_SECRET`, `IDENTIDADE_RESOURCE` |
 
 Hoje usamos RS256. O emissor (`iss`) e a audiência (`aud`) são configuráveis por `JWT_*`, então
 dá para trocar sem mexer no código.
 
-### O que precisamos que vocês forneçam
+### Credencial do worker
 
-- **Uma credencial de serviço** para o worker de Notificações consultar `GET /perfis/{id}`. O
-  worker roda sem um usuário por trás, então não tem token de usuário para repassar. Pode ser
-  client credentials ou outro formato que vocês já usem.
+O worker de Notificações roda sem um usuário por trás, então não tem token de usuário para
+repassar. Ele usa o Client Credentials da Equipe 1 (`client_secret_basic`, `resource` e
+`scope=perfis:ler`): guarda o token, pede outro um minuto antes de expirar e, se o Perfis
+responder `401`, descarta o token e a retentativa já pede um novo. O pedido de token é
+repetido em timeout e `5xx`, porque os serviços de staging dormem e a primeira chamada pode
+falhar.
 
 ### Exemplo
 
