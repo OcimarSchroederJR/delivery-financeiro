@@ -121,6 +121,7 @@ Em *Settings → Secrets and variables → Actions → New repository secret*, o
 | `COMPOSE_PROFILES` | `mocks` enquanto as Equipes 1, 3 e 4 não estão no ar; vazio depois | Livre |
 | `SSH_KNOWN_HOSTS` (opcional) | Fixa a chave do host da VM (seção 8) | `ssh-keyscan -t ed25519 <ip>` |
 | `IDENTIDADE_AUTH_URL`, `IDENTIDADE_CLIENT_ID`, `IDENTIDADE_CLIENT_SECRET`, `IDENTIDADE_RESOURCE` | Client Credentials do worker de Notificações na Equipe 1 (os quatro juntos) | Fornecidos pela Equipe 1; o segredo chega por canal privado |
+| `JWT_CLAIM_PAPEL`, `JWT_EMISSOR`, `JWT_AUDIENCIA`, `JWT_TIPO` (opcionais) | Validação do JWT da Equipe 1: claim de papel, emissor, audiência e `typ`; vazio usa o padrão | Fornecidos pela Equipe 1 (staging: `role`, `https://identidade-auth-staging.onrender.com`, `delivery-api`, `at+jwt`) |
 | `EMAIL_ADMIN`, `LOG_NIVEL`, `OTEL_HABILITADO`, `IDENTIDADE_CREDENCIAL`, `IDENTIDADE_SCOPE` (opcionais) | Vazios usam o padrão | Livre |
 
 - O pipeline lê tudo de `secrets.`, inclusive as URLs das outras equipes, que não são

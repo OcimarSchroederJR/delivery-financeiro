@@ -113,6 +113,10 @@ jobs:
           NOTIFICACOES_DB_SENHA: ${{ secrets.NOTIFICACOES_DB_SENHA }}
           AVALIACOES_DB_SENHA: ${{ secrets.AVALIACOES_DB_SENHA }}
           JWKS_URL: ${{ secrets.JWKS_URL }}
+          JWT_CLAIM_PAPEL: ${{ secrets.JWT_CLAIM_PAPEL }}
+          JWT_EMISSOR: ${{ secrets.JWT_EMISSOR }}
+          JWT_AUDIENCIA: ${{ secrets.JWT_AUDIENCIA }}
+          JWT_TIPO: ${{ secrets.JWT_TIPO }}
           IDENTIDADE_URL: ${{ secrets.IDENTIDADE_URL }}
           PEDIDOS_URL: ${{ secrets.PEDIDOS_URL }}
           COMPOSE_PROFILES: ${{ secrets.COMPOSE_PROFILES }}
