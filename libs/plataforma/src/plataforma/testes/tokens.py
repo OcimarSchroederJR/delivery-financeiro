@@ -34,6 +34,7 @@ class GeradorDeTokens:
         *,
         validade_segundos: int = 3600,
         claims_extras: Mapping[str, Any] | None = None,
+        tipo: str | None = None,
     ) -> str:
         agora = int(time.time())
         claims: dict[str, Any] = {
@@ -44,9 +45,8 @@ class GeradorDeTokens:
             "exp": agora + validade_segundos,
             **(claims_extras or {}),
         }
-        return str(
-            jwt.encode(claims, self._chave_privada, algorithm="RS256", headers={"kid": self.kid})
-        )
+        cabecalhos = {"kid": self.kid, **({"typ": tipo} if tipo else {})}
+        return str(jwt.encode(claims, self._chave_privada, algorithm="RS256", headers=cabecalhos))
 
 
 def transporte_jwks(gerador: GeradorDeTokens) -> httpx.MockTransport:

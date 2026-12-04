@@ -75,6 +75,7 @@ class VerificadorJwks:
         claim_papel: str = "papel",
         emissor: str | None = None,
         audiencia: str | None = None,
+        tipo_token: str | None = None,
         intervalo_minimo_recarga: float = 10.0,
         relogio: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -84,6 +85,7 @@ class VerificadorJwks:
         self._claim_papel = claim_papel
         self._emissor = emissor
         self._audiencia = audiencia
+        self._tipo_token = tipo_token
         self._intervalo_minimo = intervalo_minimo_recarga
         self._relogio = relogio
         self._chaves: dict[str | None, jwt.PyJWK] | None = None
@@ -96,6 +98,9 @@ class VerificadorJwks:
             cabecalho = jwt.get_unverified_header(token)
         except jwt.PyJWTError as erro:
             raise ErroNaoAutenticado() from erro
+        tipo = str(cabecalho.get("typ", "")).lower()
+        if self._tipo_token is not None and tipo != self._tipo_token.lower():
+            raise ErroNaoAutenticado("Tipo de token rejeitado.")
         if cabecalho.get("alg") != "RS256":
             raise ErroNaoAutenticado("Algoritmo de assinatura não aceito.")
         chave = await self._chave(cabecalho.get("kid"))
@@ -247,6 +252,7 @@ def criar_verificador(
             claim_papel=config.jwt_claim_papel,
             emissor=config.jwt_emissor,
             audiencia=config.jwt_audiencia,
+            tipo_token=config.jwt_tipo,
         ),
         interno=VerificadorTokenServico(config.token_servico_segredo.get_secret_value()),
     )

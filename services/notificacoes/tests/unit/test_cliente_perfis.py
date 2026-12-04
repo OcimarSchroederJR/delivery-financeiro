@@ -140,3 +140,14 @@ async def test_outros_erros_nao_invalidam_o_token() -> None:
     with pytest.raises(ErroDependenciaIndisponivel):
         await _perfis(credencial=credencial).obter("c1")
     assert await credencial.obter() == "tok-1"
+
+
+@respx.mock
+async def test_base_com_v1_chama_perfis_sob_o_prefixo() -> None:
+    rota = respx.get("http://identidade.teste/v1/perfis/u1").mock(
+        return_value=httpx.Response(200, json={"id": "u1", "nome": "U", "email": "u@exemplo.com"})
+    )
+    cliente = ClientePerfisHttp(ClienteHttp("identidade", "http://identidade.teste/v1"))
+    perfil = await cliente.obter("u1")
+    assert (perfil.id, perfil.email) == ("u1", "u@exemplo.com")
+    assert rota.call_count == 1

@@ -101,3 +101,19 @@ def test_producao_aceita_urls_vindas_do_ambiente(monkeypatch: pytest.MonkeyPatch
 def test_fora_de_producao_as_urls_tem_padrao_local() -> None:
     config = ConfiguracaoBase(servico="teste", token_servico_segredo=SecretStr(SEGREDO))
     assert config.database_url.endswith("@localhost:5432/postgres")
+
+
+def test_jwt_vazio_vira_ausente_ou_padrao() -> None:
+    from plataforma.config import ConfiguracaoBase
+    from plataforma.testes.tokens import SEGREDO_SERVICO_TESTE
+
+    config = ConfiguracaoBase(
+        servico="x",
+        token_servico_segredo=SEGREDO_SERVICO_TESTE,  # type: ignore[arg-type]
+        jwt_emissor="",
+        jwt_audiencia="",
+        jwt_tipo="",
+        jwt_claim_papel="",
+    )
+    assert (config.jwt_emissor, config.jwt_audiencia, config.jwt_tipo) == (None, None, None)
+    assert config.jwt_claim_papel == "papel"

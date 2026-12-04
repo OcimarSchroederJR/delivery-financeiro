@@ -219,3 +219,48 @@ async def test_composto_rejeita_lixo() -> None:
 def test_criar_verificador_a_partir_da_config() -> None:
     config = ConfiguracaoBase(servico="x", token_servico_segredo=SEGREDO_SERVICO_TESTE)  # type: ignore[arg-type]
     assert isinstance(criar_verificador(config), VerificadorComposto)
+
+
+async def test_token_no_formato_da_eq1() -> None:
+    emissor = "https://identidade-auth-staging.onrender.com"
+    gerador = GeradorDeTokens(emissor=emissor)
+    verificador = VerificadorJwks(
+        URL,
+        cliente=httpx.AsyncClient(transport=httpx.MockTransport(ServidorJwks(gerador))),
+        claim_papel="role",
+        emissor=emissor,
+        audiencia="delivery-api",
+        tipo_token="at+jwt",
+    )
+    token = gerador.emitir(
+        "9702a3b8-d050-4c29-b7da-229af07274c5",
+        "ignorado",
+        tipo="at+jwt",
+        claims_extras={"role": "CLIENTE", "aud": "delivery-api"},
+    )
+    usuario = await verificador.verificar(token)
+    assert (usuario.id, usuario.papel) == ("9702a3b8-d050-4c29-b7da-229af07274c5", Papel.CLIENTE)
+
+
+@pytest.mark.parametrize(
+    ("tipo", "extras"),
+    [
+        (None, {"role": "CLIENTE", "aud": "delivery-api"}),
+        ("at+jwt", {"role": "CLIENTE", "aud": "outra-api"}),
+        ("at+jwt", {"role": "CLIENTE"}),
+    ],
+)
+async def test_eq1_rejeita_tipo_ou_audiencia_errados(
+    tipo: str | None, extras: dict[str, str]
+) -> None:
+    gerador = GeradorDeTokens(emissor="https://eq1.teste")
+    verificador = VerificadorJwks(
+        URL,
+        cliente=httpx.AsyncClient(transport=httpx.MockTransport(ServidorJwks(gerador))),
+        claim_papel="role",
+        emissor="https://eq1.teste",
+        audiencia="delivery-api",
+        tipo_token="at+jwt",
+    )
+    with pytest.raises(ErroNaoAutenticado):
+        await verificador.verificar(gerador.emitir("u1", "x", tipo=tipo, claims_extras=extras))
