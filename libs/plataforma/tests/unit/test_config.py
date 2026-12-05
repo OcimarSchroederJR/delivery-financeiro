@@ -104,12 +104,10 @@ def test_fora_de_producao_as_urls_tem_padrao_local() -> None:
 
 
 def test_jwt_vazio_vira_ausente_ou_padrao() -> None:
-    from plataforma.config import ConfiguracaoBase
-    from plataforma.testes.tokens import SEGREDO_SERVICO_TESTE
-
+    # O .env de produção grava opcionais vazios como '': não podem virar "exigir typ vazio".
     config = ConfiguracaoBase(
         servico="x",
-        token_servico_segredo=SEGREDO_SERVICO_TESTE,  # type: ignore[arg-type]
+        token_servico_segredo=SecretStr(SEGREDO),
         jwt_emissor="",
         jwt_audiencia="",
         jwt_tipo="",
