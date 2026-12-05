@@ -65,6 +65,15 @@ def _papel_de_usuario(valor: object) -> Papel:
     raise ErroNaoAutenticado("Token sem papel reconhecido.")
 
 
+def _tipo_de_midia(valor: object) -> str:
+    """``typ`` normalizado: sem "/", vale como ``application/<typ>`` (RFC 7515 §4.1.9).
+
+    Assim ``at+jwt`` e ``application/at+jwt`` (as duas formas da RFC 9068) são o mesmo tipo.
+    """
+    tipo = str(valor).strip().lower()
+    return tipo if "/" in tipo else f"application/{tipo}"
+
+
 class VerificadorJwks:
     def __init__(
         self,
@@ -85,7 +94,7 @@ class VerificadorJwks:
         self._claim_papel = claim_papel
         self._emissor = emissor
         self._audiencia = audiencia
-        self._tipo_token = tipo_token
+        self._tipo_token = None if tipo_token is None else _tipo_de_midia(tipo_token)
         self._intervalo_minimo = intervalo_minimo_recarga
         self._relogio = relogio
         self._chaves: dict[str | None, jwt.PyJWK] | None = None
@@ -98,8 +107,8 @@ class VerificadorJwks:
             cabecalho = jwt.get_unverified_header(token)
         except jwt.PyJWTError as erro:
             raise ErroNaoAutenticado() from erro
-        tipo = str(cabecalho.get("typ", "")).lower()
-        if self._tipo_token is not None and tipo != self._tipo_token.lower():
+        tipo = _tipo_de_midia(cabecalho.get("typ", ""))
+        if self._tipo_token is not None and tipo != self._tipo_token:
             raise ErroNaoAutenticado("Tipo de token rejeitado.")
         if cabecalho.get("alg") != "RS256":
             raise ErroNaoAutenticado("Algoritmo de assinatura não aceito.")
