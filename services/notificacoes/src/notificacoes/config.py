@@ -64,8 +64,12 @@ class Config(ConfiguracaoBase):
         mode="before",
     )
     @classmethod
-    def vazio_e_ausente(cls, valor: object) -> object:
-        """O .env de produção escreve as opcionais sem valor como ``''``."""
+    def identidade_vazia_e_ausente(cls, valor: object) -> object:
+        """O .env de produção escreve as opcionais sem valor como ``''``.
+
+        O nome não pode repetir o de um validador da ``ConfiguracaoBase``: o daqui o
+        substituiria, e ``JWT_TIPO=""`` passaria a recusar todos os tokens.
+        """
         return None if valor == "" else valor
 
     @model_validator(mode="after")

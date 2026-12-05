@@ -12,6 +12,11 @@ x-ambiente-notificacoes: &ambiente-notificacoes
   DATABASE_URL: postgresql+asyncpg://notificacoes:notificacoes@db-notificacoes:5432/notificacoes
   RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
   JWKS_URL: ${JWKS_URL:-http://mock-identidade:8001/.well-known/jwks.json}
+  # Validação do JWT (padrões = mock; com a Eq. 1 real: role, emissor, delivery-api, at+jwt).
+  JWT_CLAIM_PAPEL: ${JWT_CLAIM_PAPEL:-papel}
+  JWT_EMISSOR: ${JWT_EMISSOR:-}
+  JWT_AUDIENCIA: ${JWT_AUDIENCIA:-}
+  JWT_TIPO: ${JWT_TIPO:-}
   TOKEN_SERVICO_SEGREDO: ${TOKEN_SERVICO_SEGREDO:-segredo-local-financeiro-eq5-troque-em-producao}
   IDENTIDADE_URL: ${IDENTIDADE_URL:-http://mock-identidade:8001}
   # Credencial do worker na Eq. 1 (vazias: sem credencial, como pede o mock).
