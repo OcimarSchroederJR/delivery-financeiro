@@ -3,7 +3,7 @@
 from typing import ClassVar, Literal, Self
 
 import httpx
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Valor padrão de TOKEN_SERVICO_SEGREDO nos compose locais: nunca pode chegar à produção.
@@ -42,6 +42,7 @@ class ConfiguracaoBase(BaseSettings):
     jwt_claim_papel: str = "papel"
     jwt_emissor: str | None = None
     jwt_audiencia: str | None = None
+    jwt_tipo: str | None = None
     token_servico_segredo: SecretStr = Field(min_length=32)
 
     http_timeout_conexao: float = Field(default=1.0, gt=0)
@@ -50,6 +51,16 @@ class ConfiguracaoBase(BaseSettings):
 
     otel_habilitado: bool = False
     otel_exporter_otlp_endpoint: str = "http://localhost:4318"
+
+    @field_validator("jwt_emissor", "jwt_audiencia", "jwt_tipo", mode="before")
+    @classmethod
+    def vazio_e_ausente(cls, valor: object) -> object:
+        return None if valor == "" else valor
+
+    @field_validator("jwt_claim_papel", mode="before")
+    @classmethod
+    def papel_vazio_usa_o_padrao(cls, valor: object) -> object:
+        return "papel" if valor == "" else valor
 
     @model_validator(mode="after")
     def _recusar_valores_de_desenvolvimento_em_producao(self) -> Self:

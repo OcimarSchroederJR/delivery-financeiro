@@ -34,7 +34,10 @@ class GeradorDeTokens:
         *,
         validade_segundos: int = 3600,
         claims_extras: Mapping[str, Any] | None = None,
+        tipo: str | None = None,
     ) -> str:
+        """``tipo`` é o ``typ`` do cabeçalho: ``None`` deixa o padrão do PyJWT (``JWT``) e
+        ``""`` emite o token sem ``typ``."""
         agora = int(time.time())
         claims: dict[str, Any] = {
             "iss": self.emissor,
@@ -44,9 +47,10 @@ class GeradorDeTokens:
             "exp": agora + validade_segundos,
             **(claims_extras or {}),
         }
-        return str(
-            jwt.encode(claims, self._chave_privada, algorithm="RS256", headers={"kid": self.kid})
-        )
+        cabecalhos: dict[str, Any] = {"kid": self.kid}
+        if tipo is not None:
+            cabecalhos["typ"] = tipo or None  # typ None faz o PyJWT omitir o campo
+        return str(jwt.encode(claims, self._chave_privada, algorithm="RS256", headers=cabecalhos))
 
 
 def transporte_jwks(gerador: GeradorDeTokens) -> httpx.MockTransport:

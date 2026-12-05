@@ -491,8 +491,8 @@ Cada fase gera o próprio plano de implementação.
 
 | Premissa | Com quem | Plano se não se confirmar |
 |---|---|---|
-| A Eq. 1 expõe JWKS (ou um endpoint de validação) e um endpoint `GET /perfis/{id}` com e-mail | Eq. 1 | Adapter alternativo atrás da porta `VerificadorDeToken`; os mocks continuam valendo para demo e testes |
-| A Eq. 1 fornece credencial de serviço (ex.: client credentials) para o worker de Notificações consultar perfis | Eq. 1 | O adapter `ClientePerfis` usa a credencial disponível; sem nenhuma, os e-mails só funcionam contra o mock, e isso fica documentado |
+| A Eq. 1 expõe JWKS (ou um endpoint de validação) e um endpoint `GET /perfis/{id}` com e-mail | Eq. 1 | **Confirmada em 05/12/2026.** JWKS em `/.well-known/jwks.json` e `GET /v1/perfis/{id}` com `id`, `nome` e `email`. O token de usuário é RS256, `typ` `at+jwt`, `aud` `delivery-api`, com o papel na claim `role`; testado com login real dos quatro papéis ([guia de integração](../guia-de-integracao.md#2-equipe-1--identidade)) |
+| A Eq. 1 fornece credencial de serviço (ex.: client credentials) para o worker de Notificações consultar perfis | Eq. 1 | **Confirmada em 05/12/2026.** Client Credentials com `client_secret_basic`, `resource` e `scope=perfis:ler`; testado com o worker contra o staging da Eq. 1 |
 | A Eq. 3 expõe `GET /pedidos/{id}` com `cliente_id`, `restaurante_id`, valor total em centavos e status | Eq. 3 | O adapter `ClientePedidos` mapeia os nomes reais de campos e status |
 | A Eq. 3 chama `POST /v1/pagamentos` no checkout e aceita `201`/`409` | Eq. 3 | Contrato publicado cedo no guia de integração |
 | As Eq. 3 e 4 publicam `pedido.*` e `entrega.*` em `POST /v1/eventos` | Eq. 3 e 4 | É opcional para o fluxo principal: as regras de negócio consultam o estado por HTTP, e os eventos externos só alimentam notificações |

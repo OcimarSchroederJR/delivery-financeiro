@@ -22,11 +22,37 @@ from plataforma.cliente_http import ClienteHttp
 from plataforma.db import criar_engine, criar_fabrica_sessoes
 from plataforma.logs import configurar_logs, obter_logger
 from plataforma.mensageria import PublicadorRabbit, criar_broker
+from plataforma.oauth import CredencialFixa, ProvedorClientCredentials, ProvedorDeCredencial
 from plataforma.outbox import RelayOutbox
 from plataforma.processo import executar_ate_sinal
 from plataforma.telemetria import configurar_telemetria, instrumentar_engine
 
 _log = obter_logger(__name__)
+
+
+def criar_credencial_da_identidade(config: Config) -> ProvedorDeCredencial | None:
+    """Credencial do worker para ``GET /perfis/{id}`` na Eq. 1."""
+    parametros = config.client_credentials_da_identidade()
+    if parametros is not None:
+        provedor = ProvedorClientCredentials(
+            ClienteHttp(
+                "identidade-auth",
+                parametros.url_auth,
+                timeout=config.timeout_da_emissao_de_token(),
+                # 3 tentativas cabem no prazo, para atravessar o "acordar" do Render.
+                prazo_total=3 * config.identidade_auth_timeout_segundos,
+            ),
+            parametros,
+        )
+        _log.info(
+            "credencial_identidade", tipo="client_credentials", client_id=parametros.client_id
+        )
+        return provedor
+    if config.identidade_credencial is not None:
+        _log.info("credencial_identidade", tipo="fixa")
+        return CredencialFixa(config.identidade_credencial.get_secret_value())
+    _log.info("credencial_identidade", tipo="nenhuma")
+    return None
 
 
 async def executar(config: Config, parar: asyncio.Event) -> None:
@@ -36,9 +62,7 @@ async def executar(config: Config, parar: asyncio.Event) -> None:
     fabrica_uow = fabrica_sql(
         fabrica_sessoes, CifradorFernet.de_segredo(config.segredo_de_cifragem())
     )
-    credencial = (
-        config.identidade_credencial.get_secret_value() if config.identidade_credencial else None
-    )
+    credencial = criar_credencial_da_identidade(config)
     perfis = ClientePerfisHttp(
         ClienteHttp(
             "identidade",
@@ -98,6 +122,8 @@ async def executar(config: Config, parar: asyncio.Event) -> None:
         await broker_consumo.stop()
         await publicador_eventos.encerrar()
         await perfis.fechar()
+        if isinstance(credencial, ProvedorClientCredentials):
+            await credencial.fechar()
         await entregador.fechar()
         await engine.dispose()
         _log.info("worker_encerrado")

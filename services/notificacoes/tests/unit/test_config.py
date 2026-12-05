@@ -69,3 +69,75 @@ def test_politica_de_url_por_ambiente() -> None:
 
 def test_prefetch_padrao_dos_consumidores() -> None:
     assert _config().consumidor_prefetch == 10
+
+
+CLIENT_CREDENTIALS: dict[str, Any] = {
+    "identidade_auth_url": "https://auth.exemplo",
+    "identidade_client_id": "worker-notificacoes",
+    "identidade_client_secret": SecretStr("segredo-m2m"),
+    "identidade_resource": "https://perfis.exemplo",
+}
+
+
+def test_sem_credencial_da_identidade_por_padrao() -> None:
+    config = _config()
+    assert config.client_credentials_da_identidade() is None
+    assert config.identidade_scope == "perfis:ler"
+
+
+def test_client_credentials_completo() -> None:
+    parametros = _config(**CLIENT_CREDENTIALS).client_credentials_da_identidade()
+    assert parametros is not None
+    assert (parametros.url_auth, parametros.client_id, parametros.client_secret) == (
+        "https://auth.exemplo",
+        "worker-notificacoes",
+        "segredo-m2m",
+    )
+    assert (parametros.resource, parametros.scope) == ("https://perfis.exemplo", "perfis:ler")
+
+
+@pytest.mark.parametrize("faltando", sorted(CLIENT_CREDENTIALS))
+def test_client_credentials_incompleto_nao_sobe(faltando: str) -> None:
+    parcial = {campo: valor for campo, valor in CLIENT_CREDENTIALS.items() if campo != faltando}
+    with pytest.raises(ValidationError, match=faltando.upper()):
+        _config(**parcial)
+
+
+def test_credencial_fixa_e_client_credentials_juntos_nao_sobem() -> None:
+    with pytest.raises(ValidationError, match="não os dois"):
+        _config(identidade_credencial=SecretStr("fixa"), **CLIENT_CREDENTIALS)
+
+
+def test_variaveis_vazias_contam_como_ausentes(monkeypatch: pytest.MonkeyPatch) -> None:
+    for nome in (
+        "IDENTIDADE_CREDENCIAL",
+        "IDENTIDADE_AUTH_URL",
+        "IDENTIDADE_CLIENT_ID",
+        "IDENTIDADE_CLIENT_SECRET",
+        "IDENTIDADE_RESOURCE",
+    ):
+        monkeypatch.setenv(nome, "")
+    config = _config()
+    assert config.identidade_credencial is None
+    assert config.client_credentials_da_identidade() is None
+
+
+def test_validadores_da_base_continuam_valendo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regressão: o validador daqui não pode esconder o da base (o compose passa ``''``)."""
+    for nome in ("JWT_CLAIM_PAPEL", "JWT_EMISSOR", "JWT_AUDIENCIA", "JWT_TIPO"):
+        monkeypatch.setenv(nome, "")
+    config = _config()
+    assert (config.jwt_emissor, config.jwt_audiencia, config.jwt_tipo) == (None, None, None)
+    assert config.jwt_claim_papel == "papel"
+
+
+def test_segredo_do_client_credentials_nao_aparece_no_repr() -> None:
+    config = _config(**CLIENT_CREDENTIALS)
+    assert "segredo-m2m" not in repr(config)
+    assert "segredo-m2m" not in repr(config.client_credentials_da_identidade())
+
+
+def test_emissao_de_token_tem_timeout_proprio() -> None:
+    timeout = _config().timeout_da_emissao_de_token()
+    assert (timeout.read, timeout.connect) == (10.0, 1.0)
+    assert _config(identidade_auth_timeout_segundos=20).timeout_da_emissao_de_token().read == 20

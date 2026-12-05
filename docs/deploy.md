@@ -120,11 +120,18 @@ Em *Settings → Secrets and variables → Actions → New repository secret*, o
 | `JWKS_URL`, `IDENTIDADE_URL`, `PEDIDOS_URL` | APIs das Equipes 1 e 3 | Combinar com as equipes (#38 e #39) |
 | `COMPOSE_PROFILES` | `mocks` enquanto as Equipes 1, 3 e 4 não estão no ar; vazio depois | Livre |
 | `SSH_KNOWN_HOSTS` (opcional) | Fixa a chave do host da VM (seção 8) | `ssh-keyscan -t ed25519 <ip>` |
-| `EMAIL_ADMIN`, `LOG_NIVEL`, `OTEL_HABILITADO`, `IDENTIDADE_CREDENCIAL` (opcionais) | Vazios usam o padrão | Livre |
+| `IDENTIDADE_AUTH_URL`, `IDENTIDADE_CLIENT_ID`, `IDENTIDADE_CLIENT_SECRET`, `IDENTIDADE_RESOURCE` | Client Credentials do worker de Notificações na Equipe 1 (os quatro juntos) | Fornecidos pela Equipe 1; o segredo chega por canal privado |
+| `JWT_CLAIM_PAPEL`, `JWT_EMISSOR`, `JWT_AUDIENCIA`, `JWT_TIPO` (opcionais) | Validação do JWT da Equipe 1: claim de papel, emissor, audiência e `typ`; vazio usa o padrão | Fornecidos pela Equipe 1 (staging: `role`, `https://identidade-auth-staging.onrender.com`, `delivery-api`, `at+jwt`) |
+| `EMAIL_ADMIN`, `LOG_NIVEL`, `OTEL_HABILITADO`, `IDENTIDADE_CREDENCIAL`, `IDENTIDADE_SCOPE` (opcionais) | Vazios usam o padrão | Livre |
 
 - O pipeline lê tudo de `secrets.`, inclusive as URLs das outras equipes, que não são
   segredo: assim, um lugar só concentra a configuração.
-- `IDENTIDADE_CREDENCIAL` só entra quando a Equipe 1 fornecer uma credencial de serviço.
+- A credencial do worker na Equipe 1 é o Client Credentials. No staging deles:
+  `IDENTIDADE_URL=https://identidade-perfis-staging.onrender.com/v1` (com o `/v1`),
+  `IDENTIDADE_AUTH_URL=https://identidade-auth-staging.onrender.com`,
+  `IDENTIDADE_CLIENT_ID=worker-notificacoes-financeiro` e
+  `IDENTIDADE_RESOURCE=https://identidade-perfis-staging.onrender.com`. `IDENTIDADE_CREDENCIAL`
+  (Bearer fixo) é a alternativa, e os dois juntos não sobem.
 - Quem gera um segredo cadastra-o direto no GitHub. O valor não passa por chat, issue ou commit.
 
 ### Cadastrar pelo terminal
