@@ -12,6 +12,11 @@ x-ambiente-pagamentos: &ambiente-pagamentos
   DATABASE_URL: postgresql+asyncpg://pagamentos:pagamentos@db-pagamentos:5432/pagamentos
   RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
   JWKS_URL: ${JWKS_URL:-http://mock-identidade:8001/.well-known/jwks.json}
+  # Validação do JWT (padrões = mock; com a Eq. 1 real: role, emissor, delivery-api, at+jwt).
+  JWT_CLAIM_PAPEL: ${JWT_CLAIM_PAPEL:-papel}
+  JWT_EMISSOR: ${JWT_EMISSOR:-}
+  JWT_AUDIENCIA: ${JWT_AUDIENCIA:-}
+  JWT_TIPO: ${JWT_TIPO:-}
   TOKEN_SERVICO_SEGREDO: ${TOKEN_SERVICO_SEGREDO:-segredo-local-financeiro-eq5-troque-em-producao}
   PEDIDOS_URL: ${PEDIDOS_URL:-http://mock-pedidos:8008}
   OTEL_HABILITADO: ${OTEL_HABILITADO:-true}
