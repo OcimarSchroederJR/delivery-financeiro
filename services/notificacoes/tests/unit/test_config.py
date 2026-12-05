@@ -122,6 +122,15 @@ def test_variaveis_vazias_contam_como_ausentes(monkeypatch: pytest.MonkeyPatch) 
     assert config.client_credentials_da_identidade() is None
 
 
+def test_validadores_da_base_continuam_valendo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regressão: o validador daqui não pode esconder o da base (o compose passa ``''``)."""
+    for nome in ("JWT_CLAIM_PAPEL", "JWT_EMISSOR", "JWT_AUDIENCIA", "JWT_TIPO"):
+        monkeypatch.setenv(nome, "")
+    config = _config()
+    assert (config.jwt_emissor, config.jwt_audiencia, config.jwt_tipo) == (None, None, None)
+    assert config.jwt_claim_papel == "papel"
+
+
 def test_segredo_do_client_credentials_nao_aparece_no_repr() -> None:
     config = _config(**CLIENT_CREDENTIALS)
     assert "segredo-m2m" not in repr(config)
