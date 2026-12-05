@@ -14,6 +14,13 @@ x-ambiente-notificacoes: &ambiente-notificacoes
   JWKS_URL: ${JWKS_URL:-http://mock-identidade:8001/.well-known/jwks.json}
   TOKEN_SERVICO_SEGREDO: ${TOKEN_SERVICO_SEGREDO:-segredo-local-financeiro-eq5-troque-em-producao}
   IDENTIDADE_URL: ${IDENTIDADE_URL:-http://mock-identidade:8001}
+  # Credencial do worker na Eq. 1 (vazias: sem credencial, como pede o mock).
+  IDENTIDADE_CREDENCIAL: ${IDENTIDADE_CREDENCIAL:-}
+  IDENTIDADE_AUTH_URL: ${IDENTIDADE_AUTH_URL:-}
+  IDENTIDADE_CLIENT_ID: ${IDENTIDADE_CLIENT_ID:-}
+  IDENTIDADE_CLIENT_SECRET: ${IDENTIDADE_CLIENT_SECRET:-}
+  IDENTIDADE_RESOURCE: ${IDENTIDADE_RESOURCE:-}
+  IDENTIDADE_SCOPE: ${IDENTIDADE_SCOPE:-perfis:ler}
   SMTP_HOST: mailpit
   SMTP_PORTA: "1025"
   SMTP_REMETENTE: notificacoes@financeiro-eq5.local

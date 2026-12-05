@@ -219,3 +219,83 @@ async def test_composto_rejeita_lixo() -> None:
 def test_criar_verificador_a_partir_da_config() -> None:
     config = ConfiguracaoBase(servico="x", token_servico_segredo=SEGREDO_SERVICO_TESTE)  # type: ignore[arg-type]
     assert isinstance(criar_verificador(config), VerificadorComposto)
+
+
+# Token de usuário da Eq. 1 (contrato de 01/12/2026): RS256, typ at+jwt, aud delivery-api,
+# papel na claim role (CLIENTE, LOJA, ENTREGADOR, ADMIN) e sub com o UUID da conta.
+EMISSOR_EQ1 = "https://identidade-auth-staging.onrender.com"
+SUB_EQ1 = "00000000-0000-4000-8000-000000000001"
+
+
+def _verificador_eq1(gerador: GeradorDeTokens, typ_esperado: str = "at+jwt") -> VerificadorJwks:
+    return VerificadorJwks(
+        URL,
+        cliente=httpx.AsyncClient(transport=httpx.MockTransport(ServidorJwks(gerador))),
+        claim_papel="role",
+        emissor=EMISSOR_EQ1,
+        audiencia="delivery-api",
+        tipo_token=typ_esperado,
+    )
+
+
+def _token_eq1(
+    gerador: GeradorDeTokens, *, tipo: str | None = "at+jwt", **claims: str | None
+) -> str:
+    """Token válido da Eq. 1; cada claim passada substitui a padrão, e ``None`` a remove."""
+    extras = {"role": "CLIENTE", "aud": "delivery-api", **claims}
+    presentes = {nome: valor for nome, valor in extras.items() if valor is not None}
+    return gerador.emitir(SUB_EQ1, "ignorado", tipo=tipo, claims_extras=presentes)
+
+
+@pytest.mark.parametrize(
+    ("role", "papel"),
+    [
+        ("CLIENTE", Papel.CLIENTE),
+        ("LOJA", Papel.LOJA),
+        ("ENTREGADOR", Papel.ENTREGADOR),
+        ("ADMIN", Papel.ADMIN),
+    ],
+)
+async def test_token_no_formato_da_eq1(role: str, papel: Papel) -> None:
+    gerador = GeradorDeTokens(emissor=EMISSOR_EQ1)
+    usuario = await _verificador_eq1(gerador).verificar(_token_eq1(gerador, role=role))
+    assert (usuario.id, usuario.papel, usuario.emissor) == (SUB_EQ1, papel, EMISSOR_EQ1)
+
+
+@pytest.mark.parametrize(
+    ("configurado", "recebido"),
+    [
+        ("at+jwt", "at+jwt"),
+        ("at+jwt", "AT+JWT"),
+        ("at+jwt", "application/at+jwt"),
+        ("application/at+jwt", "at+jwt"),
+    ],
+)
+async def test_eq1_aceita_typ_com_ou_sem_prefixo_application(
+    configurado: str, recebido: str
+) -> None:
+    gerador = GeradorDeTokens(emissor=EMISSOR_EQ1)
+    verificador = _verificador_eq1(gerador, typ_esperado=configurado)
+    usuario = await verificador.verificar(_token_eq1(gerador, tipo=recebido))
+    assert usuario.papel == Papel.CLIENTE
+
+
+@pytest.mark.parametrize(
+    ("tipo", "claims"),
+    [
+        pytest.param("", {}, id="sem-typ"),
+        pytest.param(None, {}, id="typ-JWT-padrao-do-pyjwt"),
+        pytest.param("at+jwt", {"aud": "outra-api"}, id="audiencia-errada"),
+        pytest.param("at+jwt", {"aud": None}, id="sem-audiencia"),
+        pytest.param("at+jwt", {"iss": "https://outro-emissor.teste"}, id="emissor-errado"),
+        pytest.param("at+jwt", {"role": None}, id="sem-role"),
+        pytest.param("at+jwt", {"role": "GERENTE"}, id="role-desconhecido"),
+        pytest.param("at+jwt", {"role": "SERVICO"}, id="role-servico-nunca-vem-da-eq1"),
+    ],
+)
+async def test_eq1_rejeita_claims_ausentes_ou_invalidos(
+    tipo: str | None, claims: dict[str, str | None]
+) -> None:
+    gerador = GeradorDeTokens(emissor=EMISSOR_EQ1)
+    with pytest.raises(ErroNaoAutenticado):
+        await _verificador_eq1(gerador).verificar(_token_eq1(gerador, tipo=tipo, **claims))

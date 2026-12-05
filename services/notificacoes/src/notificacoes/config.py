@@ -2,10 +2,12 @@
 
 from typing import Annotated, ClassVar, Self
 
-from pydantic import Field, SecretStr, model_validator
+import httpx
+from pydantic import Field, SecretStr, field_validator, model_validator
 
 from notificacoes.aplicacao.solicitante import PoliticaDeUrl
 from plataforma.config import ConfiguracaoBase
+from plataforma.oauth import ParametrosClientCredentials
 
 TTLS_RETRY_PADRAO_MS = (1_000, 5_000, 30_000, 120_000, 600_000)
 
@@ -20,9 +22,21 @@ class Config(ConfiguracaoBase):
 
     servico: str = "notificacoes"
 
+    # Base da API de Perfis da Eq. 1, com o prefixo da versão quando houver
+    # (ex.: https://perfis.exemplo/v1): o adapter chama ``/perfis/{id}`` a partir dela.
     identidade_url: str = "http://localhost:8001"
-    identidade_credencial: SecretStr | None = None  # credencial de serviço da Eq. 1
     perfis_cache_ttl_segundos: float = Field(default=300.0, gt=0)
+    # Credencial do worker para GET /perfis/{id}: um Bearer fixo OU o Client Credentials
+    # da Eq. 1 (IDENTIDADE_AUTH_URL, _CLIENT_ID, _CLIENT_SECRET e _RESOURCE juntos).
+    identidade_credencial: SecretStr | None = None
+    identidade_auth_url: str | None = None
+    identidade_client_id: str | None = None
+    identidade_client_secret: SecretStr | None = None
+    identidade_resource: str | None = None
+    identidade_scope: str = "perfis:ler"
+    # Emitir o token é lento na Eq. 1 (~2,3 s no staging: hash do segredo + consulta ao
+    # RBAC), perto dos 3 s padrão; como acontece uma vez a cada ~9 min, o limite é maior.
+    identidade_auth_timeout_segundos: float = Field(default=10.0, gt=0)
 
     smtp_host: str = "localhost"
     smtp_porta: int = 1025
@@ -41,6 +55,36 @@ class Config(ConfiguracaoBase):
     # Mensagens em processamento ao mesmo tempo por fila (prefetch do canal).
     consumidor_prefetch: int = Field(default=10, ge=1, le=100)
 
+    @field_validator(
+        "identidade_credencial",
+        "identidade_auth_url",
+        "identidade_client_id",
+        "identidade_client_secret",
+        "identidade_resource",
+        mode="before",
+    )
+    @classmethod
+    def vazio_e_ausente(cls, valor: object) -> object:
+        """O .env de produção escreve as opcionais sem valor como ``''``."""
+        return None if valor == "" else valor
+
+    @model_validator(mode="after")
+    def validar_credencial_da_identidade(self) -> Self:
+        campos = {
+            "IDENTIDADE_AUTH_URL": self.identidade_auth_url,
+            "IDENTIDADE_CLIENT_ID": self.identidade_client_id,
+            "IDENTIDADE_CLIENT_SECRET": self.identidade_client_secret,
+            "IDENTIDADE_RESOURCE": self.identidade_resource,
+        }
+        ausentes = [nome for nome, valor in campos.items() if valor is None]
+        if 0 < len(ausentes) < len(campos):
+            raise ValueError(
+                f"Client Credentials da Identidade incompleto: defina {', '.join(ausentes)}."
+            )
+        if not ausentes and self.identidade_credencial is not None:
+            raise ValueError("Use IDENTIDADE_CREDENCIAL ou o Client Credentials, não os dois.")
+        return self
+
     @model_validator(mode="after")
     def exigir_chave_de_cifragem_em_producao(self) -> Self:
         if self.ambiente == "producao" and self.webhook_segredo_cifragem is None:
@@ -51,6 +95,27 @@ class Config(ConfiguracaoBase):
     def max_retentativas(self) -> int:
         """Uma retentativa por fila de retry (spec: 5 filas)."""
         return len(self.fila_retry_ttls_ms)
+
+    def client_credentials_da_identidade(self) -> ParametrosClientCredentials | None:
+        if (
+            self.identidade_auth_url is None
+            or self.identidade_client_id is None
+            or self.identidade_client_secret is None
+            or self.identidade_resource is None
+        ):
+            return None
+        return ParametrosClientCredentials(
+            url_auth=self.identidade_auth_url,
+            client_id=self.identidade_client_id,
+            client_secret=self.identidade_client_secret.get_secret_value(),
+            resource=self.identidade_resource,
+            scope=self.identidade_scope,
+        )
+
+    def timeout_da_emissao_de_token(self) -> httpx.Timeout:
+        return httpx.Timeout(
+            self.identidade_auth_timeout_segundos, connect=self.http_timeout_conexao
+        )
 
     def segredo_de_cifragem(self) -> str:
         """Fora de produção, sem chave própria, deriva do segredo de serviço."""

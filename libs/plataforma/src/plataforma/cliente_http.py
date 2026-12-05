@@ -2,8 +2,9 @@
 
 - timeout em toda tentativa e um prazo total (padrão 8 s) por chamada lógica, que
   corta os retries;
-- retry (tenacity, backoff exponencial com jitter) só em GET/HEAD/OPTIONS e em
-  requisições com ``Idempotency-Key``; nunca em 4xx;
+- retry (tenacity, backoff exponencial com jitter) só em GET/HEAD/OPTIONS, em
+  requisições com ``Idempotency-Key`` e nas marcadas ``seguro_para_repetir`` (ex.: pedir
+  um token OAuth); nunca em 4xx;
 - circuit breaker por dependência envolvendo a chamada lógica (com retries);
 - uma linha de log antes e outra depois de cada tentativa;
 - correlation id propagado e ``traceparent`` via instrumentação do httpx.
@@ -85,16 +86,19 @@ class ClienteHttp:
         token: str | None = None,
         idempotency_key: str | None = None,
         json: Any = None,
+        data: Mapping[str, str] | None = None,
         params: Mapping[str, str | int] | None = None,
         headers: Mapping[str, str] | None = None,
+        seguro_para_repetir: bool = False,
     ) -> httpx.Response:
+        """``data`` vai como formulário (``application/x-www-form-urlencoded``)."""
         metodo = metodo.upper()
         cabecalhos = dict(headers or {})
         if token is not None:
             cabecalhos["Authorization"] = f"Bearer {token}"
         if idempotency_key is not None:
             cabecalhos["Idempotency-Key"] = idempotency_key
-        repetivel = metodo in METODOS_SEGUROS or idempotency_key is not None
+        repetivel = seguro_para_repetir or metodo in METODOS_SEGUROS or idempotency_key is not None
         tentativas = self._max_tentativas if repetivel else 1
 
         async def chamar_com_prazo() -> httpx.Response:
@@ -114,6 +118,7 @@ class ClienteHttp:
                         rota,
                         numero=tentativa.retry_state.attempt_number,
                         json=json,
+                        data=data,
                         params=params,
                         headers=cabecalhos,
                     )
@@ -151,6 +156,7 @@ class ClienteHttp:
         *,
         numero: int,
         json: Any,
+        data: Mapping[str, str] | None,
         params: Mapping[str, str | int] | None,
         headers: Mapping[str, str],
     ) -> httpx.Response:
@@ -164,7 +170,7 @@ class ClienteHttp:
         inicio = time.perf_counter()
         try:
             resposta = await self._cliente.request(
-                metodo, rota, json=json, params=params, headers=headers
+                metodo, rota, json=json, data=data, params=params, headers=headers
             )
         except httpx.HTTPError as erro:
             _log.warning(
