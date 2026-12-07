@@ -39,6 +39,10 @@ jobs:
             dockerfile: services/avaliacoes/Dockerfile
           - nome: mocks
             dockerfile: mocks/Dockerfile
+          # Front (Zeppel): construído direto da main de joaogabrielarj/delivery-front.
+          - nome: zeppel
+            contexto: https://github.com/joaogabrielarj/delivery-front.git#main
+            dockerfile: Dockerfile
     steps:
       - uses: actions/checkout@v7
 
@@ -53,7 +57,7 @@ jobs:
       - name: Build e push (${{ github.sha }} e latest)
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ matrix.contexto || '.' }}
           file: ${{ matrix.dockerfile }}
           push: true
           tags: |

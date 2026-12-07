@@ -38,3 +38,8 @@ services:
       dockerfile: mocks/Dockerfile
   mock-pedidos: *local
   mock-logistica: *local
+
+  # Front: construído da main do repositório do Zeppel, como no pipeline.
+  zeppel:
+    build:
+      context: https://github.com/joaogabrielarj/delivery-front.git#main

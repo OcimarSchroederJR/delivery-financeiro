@@ -291,6 +291,11 @@ services:
       timeout: 3s
       retries: 10
 
+  # Front (Zeppel, joaogabrielarj/delivery-front): build estático, servido na raiz do domínio pelo Caddy.
+  zeppel:
+    image: ghcr.io/ocimarschroederjr/zeppel:${TAG:?defina TAG (tag das imagens no GHCR)}
+    restart: unless-stopped
+
   # Único serviço com portas publicadas: HTTPS automático e roteamento por path (Caddyfile).
   caddy:
     image: caddy:2.10.2-alpine
@@ -312,6 +317,8 @@ services:
         condition: service_healthy
       avaliacoes:
         condition: service_healthy
+      zeppel:
+        condition: service_started
     restart: unless-stopped
 
 volumes:
