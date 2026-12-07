@@ -5,7 +5,7 @@ lado a lado no mesmo diretório.
 
 | Arquivo | Para quê |
 |---|---|
-| `compose.prod.yaml` | Pilha de produção: 3 APIs, 3 workers, 3 migrações, 3 Postgres, RabbitMQ, Mailpit, Jaeger e Caddy. Imagens `ghcr.io/ocimarschroederjr/<servico>:${TAG}`, sem `build`. |
+| `compose.prod.yaml` | Pilha de produção: 3 APIs, 3 workers, 3 migrações, 3 Postgres, RabbitMQ, Mailpit, Jaeger, o front (Zeppel) e Caddy. Imagens `ghcr.io/ocimarschroederjr/<servico>:${TAG}`, sem `build`. |
 | `Caddyfile` | Proxy reverso com HTTPS automático e roteamento por path. |
 | `compose.prod.local.yaml` | Override só para testar na sua máquina: constrói as imagens a partir do código. Não vai para a VM. |
 | `.env.local.example` | Variáveis fictícias para o teste local (`DOMINIO=localhost`). |
@@ -23,7 +23,8 @@ lado a lado no mesmo diretório.
 | `/jaeger/` | `jaeger:16686` | Basic auth; prefixo mantido (`base_path=/jaeger`) |
 | `/mailpit/` | `mailpit:8025` | Basic auth; prefixo mantido (`MP_WEBROOT=mailpit`) |
 | `/<servico>` | redireciona para `/<servico>/docs` | |
-| qualquer outro | 404 | |
+| `/api/pedidos/pedidos/*` | `mock-pedidos:8008` | Só com o perfil `mocks`; o Zeppel registra o pedido antes de pagar |
+| qualquer outro | `zeppel:80` | Front (Zeppel); as rotas do app devolvem o `index.html` |
 
 Só o Caddy publica portas (80, 443 e 443/udp). APIs, bancos e RabbitMQ ficam na rede interna.
 O Swagger funciona atrás do prefixo porque cada API recebe `ROOT_PATH=/<servico>`
@@ -50,6 +51,7 @@ curl -k https://localhost/avaliacoes/saude/pronto            # 200
 curl -k https://localhost/jaeger/                            # 401
 curl -k -u admin:senha-local-paineis https://localhost/jaeger/    # 200
 curl -k -u admin:senha-local-paineis https://localhost/mailpit/   # 200
+curl -k https://localhost/                                   # 200 (Zeppel)
 ```
 
 Para derrubar (apaga os volumes):

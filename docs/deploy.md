@@ -254,6 +254,19 @@ Swagger público:
 - `https://financeiro-eq5.<ip>.sslip.io/notificacoes/docs`
 - `https://financeiro-eq5.<ip>.sslip.io/avaliacoes/docs`
 
+### Front (Zeppel)
+
+O front do cliente ([joaogabrielarj/delivery-front](https://github.com/joaogabrielarj/delivery-front)) fica na raiz do mesmo domínio: `https://financeiro-eq5.<ip>.sslip.io/`.
+
+- O pipeline constrói a imagem `zeppel` a partir da `main` daquele repositório. Para publicar uma mudança do front, rode o workflow *Deploy* à mão.
+- O Caddy repassa `/api/pedidos/pedidos/*` para o mock de pedidos, que o Zeppel usa para registrar o pedido antes de pagar.
+- O login é o da Eq. 1. O Auth deles só devolve o login para endereços cadastrados, então peça à Eq. 1 o cadastro de `https://financeiro-eq5.<ip>.sslip.io/oauth/callback` no cliente `delivery-app` e da origem `https://financeiro-eq5.<ip>.sslip.io` no CORS do Auth e do Perfis. Sem isso, o site abre, mas o login falha.
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://$D/                   # 200 (Zeppel)
+curl -s -o /dev/null -w "%{http_code}\n" https://$D/oauth/callback     # 200 (rota do app)
+```
+
 Se algo não responder, comece por `docker compose -f compose.prod.yaml ps` e
 `docker compose -f compose.prod.yaml logs <servico>`. A tabela "O que o boot recusa em produção"
 (seção 4) explica os erros de configuração mais comuns.

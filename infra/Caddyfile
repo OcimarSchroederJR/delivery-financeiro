@@ -1,7 +1,7 @@
 # Proxy reverso da produção (spec §7.3). HTTPS automático para {$DOMINIO}
 # (ex.: financeiro-eq5.<ip>.sslip.io; com DOMINIO=localhost o Caddy usa a CA interna).
 # Cada API recebe o caminho sem o prefixo; o FastAPI usa ROOT_PATH=/<servico>
-# para gerar os links do Swagger em /<servico>/docs.
+# para gerar os links do Swagger em /<servico>/docs. O front (Zeppel) fica na raiz.
 
 {$DOMINIO} {
 	header {
@@ -51,7 +51,16 @@
 		reverse_proxy mailpit:8025
 	}
 
+	# O Zeppel registra o pedido no mock de pedidos antes de pagar. Só /pedidos/* é exposto
+	# (o controle de falhas do mock, /_controle, fica fora). Sem o perfil mocks, responde 502.
+	@pedidos_mock path /api/pedidos/pedidos/*
+	handle @pedidos_mock {
+		uri strip_prefix /api/pedidos
+		reverse_proxy mock-pedidos:8008
+	}
+
+	# Todo o resto é o front (Zeppel), que devolve o index.html nas rotas do app.
 	handle {
-		respond "Não encontrado" 404
+		reverse_proxy zeppel:80
 	}
 }
