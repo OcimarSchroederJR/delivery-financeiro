@@ -24,6 +24,8 @@ lado a lado no mesmo diretório.
 | `/mailpit/` | `mailpit:8025` | Basic auth; prefixo mantido (`MP_WEBROOT=mailpit`) |
 | `/<servico>` | redireciona para `/<servico>/docs` | |
 | `/api/pedidos/pedidos/*` | `mock-pedidos:8008` | Só com o perfil `mocks`; o Zeppel registra o pedido antes de pagar |
+| `/api/catalogo/{busca,restaurantes,cardapio}/*` | `https://catalogo-<serviço>.onrender.com` | Gateway para o Catálogo (Eq. 2); prefixo removido |
+| `/api/logistica/despacho/*` | `https://logistica-despacho.onrender.com` | Gateway para a Logística (Eq. 4); prefixo removido |
 | qualquer outro | `zeppel:80` | Front (Zeppel); as rotas do app devolvem o `index.html` |
 
 Só o Caddy publica portas (80, 443 e 443/udp). APIs, bancos e RabbitMQ ficam na rede interna.
