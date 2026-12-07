@@ -59,6 +59,35 @@
 		reverse_proxy mock-pedidos:8008
 	}
 
+	# Gateway para as APIs das outras equipes, publicadas no Render. O Zeppel fala só com este
+	# domínio: /api/<equipe>/<serviço>/* perde o prefixo e segue para <equipe>-<serviço>.onrender.com.
+	# Assim o front não depende do CORS de cada equipe (Catálogo e Logística só liberam localhost).
+	# O Render dorme sem uso; a primeira chamada pode levar perto de um minuto.
+	handle_path /api/catalogo/busca/* {
+		reverse_proxy https://catalogo-busca.onrender.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle_path /api/catalogo/restaurantes/* {
+		reverse_proxy https://catalogo-restaurantes.onrender.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle_path /api/catalogo/cardapio/* {
+		reverse_proxy https://catalogo-cardapio.onrender.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	# Logística (Eq. 4): o front usa só o Despacho (frete, despacho e rastreio do pedido).
+	handle_path /api/logistica/despacho/* {
+		reverse_proxy https://logistica-despacho.onrender.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+
 	# Todo o resto é o front (Zeppel), que devolve o index.html nas rotas do app.
 	handle {
 		reverse_proxy zeppel:80
