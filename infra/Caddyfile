@@ -81,9 +81,22 @@
 		}
 	}
 
-	# Logística (Eq. 4): o front usa só o Despacho (frete, despacho e rastreio do pedido).
+	# Logística (Eq. 4): Despacho (frete, despacho e rastreio do pedido), e Frota e Tracking
+	# (área do entregador no Zeppel).
 	handle_path /api/logistica/despacho/* {
 		reverse_proxy https://logistica-despacho.onrender.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle_path /api/logistica/frota/* {
+		reverse_proxy https://logistica-frota.onrender.com {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle_path /api/logistica/tracking/* {
+		reverse_proxy https://logistica-tracking.onrender.com {
 			header_up Host {upstream_hostport}
 		}
 	}
