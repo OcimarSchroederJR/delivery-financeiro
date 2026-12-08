@@ -23,6 +23,35 @@
 	@raiz_servico path_regexp servico ^/(pagamentos|notificacoes|avaliacoes)/?$
 	redir @raiz_servico /{re.servico.1}/docs
 
+	# CORS das APIs da Eq. 5 para os fronts das outras equipes (e o desenvolvimento local).
+	# O Zeppel está no mesmo domínio e não precisa. A autenticação é o token Bearer da Eq. 1,
+	# sem cookie, então a lista só decide quais sites podem ler as respostas no navegador.
+	# Só uma origem da lista volta em Access-Control-Allow-Origin, nunca "*".
+	@cors_api {
+		path /pagamentos/* /avaliacoes/* /notificacoes/*
+		header_regexp origem Origin ^(https://front-delivery-identidade\.pages\.dev|https://catalogo-delivery\.onrender\.com|https://logistica-front\.onrender\.com|http://localhost:(5173|3000))$
+	}
+	header @cors_api {
+		Access-Control-Allow-Origin {re.origem.0}
+		Access-Control-Expose-Headers "Idempotency-Replayed, X-Correlation-ID"
+		Vary Origin
+	}
+
+	# Pré-voo (OPTIONS) das origens liberadas: responde aqui, sem chegar ao serviço.
+	@cors_preflight {
+		method OPTIONS
+		path /pagamentos/* /avaliacoes/* /notificacoes/*
+		header_regexp Origin ^(https://front-delivery-identidade\.pages\.dev|https://catalogo-delivery\.onrender\.com|https://logistica-front\.onrender\.com|http://localhost:(5173|3000))$
+	}
+	handle @cors_preflight {
+		header {
+			Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+			Access-Control-Allow-Headers "Authorization, Content-Type, Idempotency-Key, X-Correlation-ID"
+			Access-Control-Max-Age "600"
+		}
+		respond 204
+	}
+
 	handle_path /pagamentos/* {
 		reverse_proxy pagamentos:8000
 	}

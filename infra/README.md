@@ -32,6 +32,24 @@ Só o Caddy publica portas (80, 443 e 443/udp). APIs, bancos e RabbitMQ ficam na
 O Swagger funciona atrás do prefixo porque cada API recebe `ROOT_PATH=/<servico>`
 (`libs/plataforma/src/plataforma/api/app.py`).
 
+## CORS
+
+O Zeppel está no mesmo domínio e não precisa de CORS. Para os fronts das outras equipes
+chamarem `/pagamentos`, `/avaliacoes` e `/notificacoes` direto do navegador, o Caddy libera
+só estas origens (bloco `@cors_api` do `Caddyfile`):
+
+| Origem | Equipe |
+|---|---|
+| `https://front-delivery-identidade.pages.dev` | Eq. 1 |
+| `https://catalogo-delivery.onrender.com` | Eq. 2 |
+| `https://logistica-front.onrender.com` | Eq. 4 |
+| `http://localhost:5173`, `http://localhost:3000` | Desenvolvimento local |
+
+A resposta devolve a própria origem em `Access-Control-Allow-Origin`, nunca `*`, e o
+pré-voo (`OPTIONS`) é respondido pelo Caddy com 204. A autenticação é o token Bearer da
+Eq. 1, sem cookie. Para liberar outra origem, acrescente-a às duas expressões regulares
+do bloco.
+
 ## Testar a produção na sua máquina
 
 Pré-requisitos: Docker e as portas 80 e 443 livres.
