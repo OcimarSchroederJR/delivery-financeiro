@@ -98,6 +98,7 @@ As marcadas com `${VAR:?}` no `compose.prod.yaml` são obrigatórias: o compose 
 | `RABBITMQ_USUARIO` / `RABBITMQ_SENHA` | Credenciais do RabbitMQ |
 | `PAGAMENTOS_DB_SENHA`, `NOTIFICACOES_DB_SENHA`, `AVALIACOES_DB_SENHA` | Senhas dos bancos |
 | `JWKS_URL`, `IDENTIDADE_URL`, `PEDIDOS_URL` | APIs das Equipes 1 e 3 (ou os mocks, com `--profile mocks`) |
+| `PEDIDOS_URL_SECUNDARIA` | Opcional, só no Pagamentos: segunda fonte de pedidos, procurada quando `PEDIDOS_URL` não acha o pedido (o mock do Zeppel em `PEDIDOS_URL` e o Pedidos real da Eq. 3 aqui) |
 | `EMAIL_ADMIN`, `LOG_NIVEL`, `OTEL_HABILITADO`, `SAGA_*` | Opcionais, com padrão |
 
 Gerar segredos e o hash do basic auth:

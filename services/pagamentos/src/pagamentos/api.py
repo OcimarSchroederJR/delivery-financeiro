@@ -9,7 +9,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from pagamentos.adaptadores.clientes.gateway_simulado import GatewaySimulado
-from pagamentos.adaptadores.clientes.pedidos import ClientePedidosHttp
+from pagamentos.adaptadores.clientes.pedidos import ClientePedidosHttp, ConsultaPedidosEmCascata
 from pagamentos.adaptadores.db.unidade_de_trabalho import UnidadeDeTrabalhoSql
 from pagamentos.adaptadores.http.apresentador import ApresentadorHttp
 from pagamentos.adaptadores.http.rotas import router
@@ -63,12 +63,23 @@ def criar_app(config: Config | None = None, substituicoes: Substituicoes | None 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         fabrica_sessoes = criar_fabrica_sessoes(engine)
-        cliente_pedidos = ClienteHttp(
-            "pedidos",
-            config.pedidos_url,
-            timeout=config.timeout_http(),
-            prazo_total=config.http_prazo_total,
-            transporte=trocas.transporte_pedidos,
+        clientes_pedidos = [
+            ClienteHttp(
+                dependencia,
+                url,
+                timeout=config.timeout_http(),
+                prazo_total=config.http_prazo_total,
+                transporte=trocas.transporte_pedidos,
+            )
+            # Cada fonte tem o próprio circuit breaker: uma fora do ar não bloqueia a outra.
+            for dependencia, url in (
+                ("pedidos", config.pedidos_url),
+                ("pedidos_secundaria", config.pedidos_url_secundaria),
+            )
+            if url
+        ]
+        consulta_pedidos = ConsultaPedidosEmCascata(
+            [ClientePedidosHttp(cliente) for cliente in clientes_pedidos]
         )
 
         def fabrica_sql() -> UnidadeDeTrabalho:
@@ -78,7 +89,7 @@ def criar_app(config: Config | None = None, substituicoes: Substituicoes | None 
         app.state.fabrica_sessoes = fabrica_sessoes
         app.state.casos_de_uso = montar_casos_de_uso(
             fabrica_uow=trocas.fabrica_uow or fabrica_sql,
-            pedidos=trocas.pedidos or ClientePedidosHttp(cliente_pedidos),
+            pedidos=trocas.pedidos or consulta_pedidos,
             gateway=trocas.gateway
             or GatewaySimulado(atraso_timeout=config.gateway_atraso_timeout_segundos),
             apresentador=ApresentadorHttp(),
@@ -87,7 +98,8 @@ def criar_app(config: Config | None = None, substituicoes: Substituicoes | None 
         try:
             yield
         finally:
-            await cliente_pedidos.fechar()
+            for cliente in clientes_pedidos:
+                await cliente.fechar()
             await engine.dispose()
 
     app = criar_app_base(
